@@ -102,8 +102,8 @@ RubyGems:
 ```sh
 bundle install
 bundle exec rspec
-bundle exec rake build
-gem push pkg/philio_uci-1.0.0.gem
+gem build philio_uci.gemspec
+gem push philio_uci-1.0.0.gem
 ```
 
 The `gem push` command requires a RubyGems account and configured credentials.
