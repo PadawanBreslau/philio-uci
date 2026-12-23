@@ -93,3 +93,17 @@ bundle exec rspec
 ```
 
 The tests use local pipes to simulate engine responses and do not require Stockfish.
+
+## Build and publish
+
+After updating the version in `VERSION`, build the release gem and publish it to
+RubyGems:
+
+```sh
+bundle install
+bundle exec rspec
+bundle exec rake build
+gem push pkg/philio_uci-1.0.0.gem
+```
+
+The `gem push` command requires a RubyGems account and configured credentials.
