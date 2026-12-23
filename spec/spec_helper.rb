@@ -1,10 +1,8 @@
-require_relative '../lib/philio_uci/engine.rb'
-require_relative '../lib/philio_uci/data_parser.rb'
+require_relative '../lib/philio_uci'
 
 # Require this file using `require "spec_helper"` within each of your specs
 # See http://rubydoc.info/gems/rspec-core/RSpec/Core/Configuration
 RSpec.configure do |config|
-  config.treat_symbols_as_metadata_keys_with_true_values = true
   config.run_all_when_everything_filtered = true
   config.filter_run :focus
 
