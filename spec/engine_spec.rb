@@ -16,6 +16,7 @@ describe PhilioUCI::Engine do
     before do
       @commands, output = IO.pipe
       input, @responses = IO.pipe
+      input.set_encoding(Encoding::UTF_8)
       @streams = [@commands, output, input, @responses]
       allow(Open3).to receive(:popen2).with([engine_path, engine_path]).and_return([output, input])
       @engine = described_class.new(engine_path: engine_path, movetime: 200, response_timeout: 1)
@@ -47,10 +48,10 @@ describe PhilioUCI::Engine do
     end
 
     it 'waits for complete acknowledgments without sending commands twice or consuming later output' do
-      handshake = reply("id name Test Engine\r\n", "option name Hash type spin default 16\r\n",
+      handshake = reply("id name Tést Engine\r\n", "option name Hash type spin default 16\r\n",
                         " \tuciok\r\n", "registration error\r\n")
       expect(@engine.send_command('uci'.freeze).map(&:strip)).to eq(
-        ['id name Test Engine', 'option name Hash type spin default 16', 'uciok']
+        ['id name Tést Engine', 'option name Hash type spin default 16', 'uciok']
       )
       expect(handshake.value).to eq("uci\n")
       expect(@engine.engine_response.map(&:strip)).to eq(['registration error'])
@@ -113,14 +114,37 @@ describe PhilioUCI::Engine do
 
     it 'reports a missing acknowledgment without waiting indefinitely' do
       engine = described_class.new(engine_path: engine_path, response_timeout: 0.05)
+      @responses.write("id name Test Engine\n")
       expect { engine.send_command('uci') }.to raise_error(Timeout::Error, /uciok/)
       expect_command('uci')
+      expect(engine.engine_response).to eq(["id name Test Engine\n"])
     end
 
     it 'distinguishes EOF from a timeout and tolerates EOF when polling' do
+      @responses.write("info depth 1 pv e2e4\n")
       @responses.close
       expect { @engine.send_command('isready') }.to raise_error(EOFError, /readyok/)
+      expect(@engine.engine_response).to eq(["info depth 1 pv e2e4\n"])
       expect(@engine.engine_response).to eq([])
+    end
+
+    it 'resends the original command on a new connection after a broken pipe' do
+      @commands.close
+      commands, output = IO.pipe
+      input, responses = IO.pipe
+      @streams.concat([commands, output, input, responses])
+      expect(Open3).to receive(:popen2).with([engine_path, engine_path]).once.and_return([output, input])
+
+      expect(@engine.send_command('position', 'startpos')).to eq([])
+      expect(commands.wait_readable(1)).to be_truthy
+      expect(commands.gets).to eq("position startpos\n")
+    end
+
+    it 'does not reconnect when the retry limit is zero' do
+      engine = described_class.new(engine_path: engine_path, reconnections: 0)
+      @commands.close
+      expect(Open3).not_to receive(:popen2)
+      expect { engine.send_command('position', 'startpos') }.to raise_error(Errno::EPIPE)
     end
 
     it 'rejects unsupported commands and multiline commands or option values' do

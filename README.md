@@ -60,16 +60,19 @@ end
 - `uci` and `isready` wait for `uciok` and `readyok`, respectively. The default
   timeout is five seconds; set `response_timeout:` in the constructor to change
   it. A missing acknowledgment raises `Timeout::Error`, or `EOFError` if the
-  engine exits first.
+  engine exits first. Lines received before either error remain available
+  through `engine_response`.
 - Other commands return an array of complete output lines already available
   (often empty). `go`, `stop`, and `ponderhit` do not wait for search completion.
   Keep the lines returned by commands during a search and call `engine_response`
   to poll for more, or use `engine_response(until_token: 'bestmove')` to wait
   for the result. For an infinite or pondering search, send `stop` when you
-  want it to end. `quit` sends the command and closes both streams.
+  want it to end. `quit` sends the command and closes both streams; create a
+  new client if you need to send more commands.
 - Engine responses are returned as text, including `id`, `option`,
-  `registration`, `copyprotection`, and `bestmove`. Your application decides
-  how to act on those messages. Engine-specific commands outside the standard
+  `registration`, `copyprotection`, and `bestmove`. Engine diagnostics on
+  standard error are not included. Your application decides how to act on
+  protocol messages. Engine-specific commands outside the standard
   command set are not supported. The `reconnections:` setting controls write
   retries after a broken pipe (default: three); a restarted engine does not
   retain its previous position or options.

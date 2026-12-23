@@ -14,7 +14,7 @@ module PhilioUCI
       @engine_path = options[:engine_path]
       @movetime = options[:movetime] || 10
       @engine_reconnection = options[:reconnections] || 3
-      @response_timeout = options.fetch(:response_timeout, 5)
+      @response_timeout = options[:response_timeout] || 5
       connect
     end
 
@@ -45,15 +45,20 @@ module PhilioUCI
       true
     end
 
-    def engine_response(until_token: nil, timeout: @response_timeout)
+    def engine_response(until_token: nil, timeout: nil)
       lines = []
-      deadline = monotonic_time + timeout if until_token
+      deadline = monotonic_time + (timeout || @response_timeout) if until_token
+      matched = false
       loop do
         while (line = @response_buffer.slice!(/\A[^\r\n]*(?:\r\n|\n\r|[\r\n])/))
           next if line.strip.empty?
           lines << line
-          return lines if until_token && line.split.first == until_token
+          if until_token && line.split.first == until_token
+            matched = true
+            break
+          end
         end
+        break if matched
 
         remaining = deadline - monotonic_time if deadline
         if deadline && (remaining <= 0 || !@input.wait_readable(remaining))
@@ -62,14 +67,19 @@ module PhilioUCI
 
         case chunk = @input.read_nonblock(4096, exception: false)
         when :wait_readable
-          return lines unless until_token
+          break unless until_token
         when nil
           raise EOFError, "Engine exited before #{until_token}" if until_token
-          return lines
+          break
         else
           @response_buffer << chunk
         end
       end
+      encoding = @input.external_encoding || Encoding.default_external
+      lines.each { |line| line.force_encoding(encoding) }
+    rescue Timeout::Error, EOFError
+      @response_buffer.prepend(lines.join)
+      raise
     end
 
     private
